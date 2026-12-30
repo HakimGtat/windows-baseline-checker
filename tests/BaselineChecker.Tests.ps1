@@ -106,6 +106,28 @@ Describe 'ConvertTo-BaselineHtml' {
         $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
         $html = ConvertTo-BaselineHtml -Results $r -DeviceText '<script>x</script>'
         $html | Should -Not -Match '<script>'
-        $html | Should -Match '12 passed, 0 failed, 0 unknown'
+        $html | Should -Match '12 passed'
+    }
+    It 'fills every part of the template' {
+        $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
+        $html = ConvertTo-BaselineHtml -Results $r -DeviceText 'PC1'
+        $html | Should -Not -Match '\{\{(STATE|HEADLINE|KEY|DEVICE|CREATED|WORDS|SECTIONS)\}\}'
+        $html | Should -Match 'Every setting meets the baseline'
+        ([regex]::Matches($html, '<li class="Pass"><a ')).Count | Should -Be 12
+    }
+    It 'shows a failed check first, with its fix' {
+        $f = GoodFacts; $f.SecureBoot.Value.Enabled = $false
+        $html = ConvertTo-BaselineHtml -Results (Test-Baseline -Facts $f -SupportedWindows $supported -Today $today)
+        $html | Should -Match '1 setting is below the baseline'
+        $html | Should -Match 'Turn on Secure Boot in'
+        $html.IndexOf('id="BL-10"') | Should -BeLessThan $html.IndexOf('id="BL-01"')
+    }
+    It 'still lists a new check that has no short name' {
+        $new = [pscustomobject]@{ Id = 'BL-99'; Name = 'New check'; Rule = '1'; Status = 'Pass'; Found = 'ok'; Why = 'w'; Fix = 'x' }
+        ConvertTo-BaselineHtml -Results @($new) | Should -Match 'New check'
+    }
+    It 'leaves template marks in text from the PC alone' {
+        $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
+        ConvertTo-BaselineHtml -Results $r -DeviceText '{{WORDS}}' | Should -Match '<p class="pc">\{\{WORDS\}\}<br>'
     }
 }

@@ -5,7 +5,7 @@
 A PowerShell tool that checks a Windows PC against 12 Government of Canada security settings and explains how to
 fix each failure.
 
-![A report for a made-up PC: each check shows its result, the fix, why it matters and the requirement number](docs/report.png)
+![A report for a made-up PC. Twelve checks are words on lines. Two failed words have fallen through their line and one unknown word is out of focus](docs/report.png)
 
 | | |
 | --- | --- |
@@ -52,6 +52,7 @@ Invoke-Pester .\tests
 
 - `Invoke-BaselineCheck.ps1`: the script you run
 - `BaselineChecker.psm1`: reads the settings, applies the rules, writes the report
+- `report-template.html`: the look of the HTML report, with its fonts built in so it opens offline. The fonts, Hepta Slab and Atkinson Hyperlegible Next, use the [SIL Open Font License 1.1](https://openfontlicense.org)
 - `supported-windows.json`: Windows 11 support dates from [Microsoft](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information), as updated 2026-12-11. Refresh it when a new version comes out
 - `sample-report.html` and `sample-report.json`: a report for a made-up PC
 

@@ -261,35 +261,91 @@ function ConvertTo-SafeText {
     [System.Net.WebUtility]::HtmlEncode($Text)
 }
 
+# The word that stands for each check at the top of the report. A check that is not listed here uses its full name.
+$script:ShortNames = @{
+    'BL-01' = 'Encryption'
+    'BL-02' = 'Firewall'
+    'BL-03' = 'Scanning'
+    'BL-04' = 'Definitions'
+    'BL-05' = 'Tampering'
+    'BL-06' = 'Version'
+    'BL-07' = 'SMB 1'
+    'BL-08' = 'Accounts'
+    'BL-09' = 'AutoPlay'
+    'BL-10' = 'Secure Boot'
+    'BL-11' = 'TPM'
+    'BL-12' = 'Updates'
+}
+
+function Get-ShortName {
+    param([Parameter(Mandatory)]$Result)
+    if ($script:ShortNames.ContainsKey($Result.Id)) { $script:ShortNames[$Result.Id] } else { ConvertTo-SafeText $Result.Name }
+}
+
+function Get-ResultHtml {
+    # One result as a list item. Passed checks stay folded until someone opens them.
+    param([Parameter(Mandatory)]$Result)
+    $name = ConvertTo-SafeText $Result.Name
+    $found = "<p class=""found"">$(ConvertTo-SafeText $Result.Found)</p>"
+    $why = "$(ConvertTo-SafeText $Result.Why) Requirement $(ConvertTo-SafeText $Result.Rule)."
+    if ($Result.Status -eq 'Pass') {
+        # The id sits inside the fold, so a link to it opens the fold.
+        return "<li class=""Pass""><details><summary><span>$name</span></summary><div id=""$($Result.Id)"">$found<p class=""why"">$why</p></div></details></li>"
+    }
+    $do = if ($Result.Status -eq 'Fail') { $Result.Fix } else { 'This one needs a look by hand. If access was refused, run the checker again as administrator.' }
+    "<li id=""$($Result.Id)""><div><h3 class=""big"">$(Get-ShortName $Result)</h3>$found</div><div><p class=""do"">$(ConvertTo-SafeText $do)</p><p class=""why"">$why</p></div></li>"
+}
+
 function ConvertTo-BaselineHtml {
+    # The page design lives in report-template.html. This fills in its {{...}} parts.
     param(
         [Parameter(Mandatory)][object[]]$Results,
         [string]$DeviceText = 'Unknown device',
         [datetime]$Created = (Get-Date)
     )
-    $rows = foreach ($r in $Results) {
-        $fix = if ($r.Status -eq 'Fail') { "<p><strong>To fix:</strong> $(ConvertTo-SafeText $r.Fix)</p>" } else { '' }
-        "<tr><td class=""$($r.Status)"">$($r.Status)</td><td><strong>$(ConvertTo-SafeText $r.Name)</strong><p>$(ConvertTo-SafeText $r.Found)</p>$fix</td><td>$(ConvertTo-SafeText $r.Why)</td><td>$(ConvertTo-SafeText $r.Rule)</td></tr>"
+    $pass = @($Results | Where-Object { $_.Status -eq 'Pass' })
+    $fail = @($Results | Where-Object { $_.Status -eq 'Fail' })
+    $unknown = @($Results | Where-Object { $_.Status -eq 'Unknown' })
+
+    $state = if ($fail.Count) { 'Fail' } elseif ($unknown.Count) { 'Unknown' } else { 'Pass' }
+    $headline = if ($fail.Count -eq 1) { '1 setting is below the baseline' }
+    elseif ($fail.Count) { "$($fail.Count) settings are below the baseline" }
+    elseif ($unknown.Count -eq 1) { '1 setting could not be read' }
+    elseif ($unknown.Count) { "$($unknown.Count) settings could not be read" }
+    else { 'Every setting meets the baseline' }
+
+    $key = @(
+        if ($pass.Count) { "$($pass.Count) passed, standing on the line." }
+        if ($fail.Count) { "$($fail.Count) failed, fallen through it." }
+        if ($unknown.Count) { "$($unknown.Count) could not be read, out of focus." }
+    ) -join ' '
+
+    $words = foreach ($r in $Results) {
+        "<li class=""$($r.Status)""><a href=""#$($r.Id)"" aria-label=""$(ConvertTo-SafeText $r.Name): $($r.Status)"">$(Get-ShortName $r)</a></li>"
     }
-    $count = { param($s) @($Results | Where-Object { $_.Status -eq $s }).Count }
-    @"
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Windows baseline report</title>
-<style>
-body{font:16px/1.5 "Segoe UI",sans-serif;max-width:62rem;margin:2rem auto;padding:0 1rem;color:#1b1b1b;background:#fff}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.6rem;border-bottom:1px solid #ccc}
-p{margin:.2rem 0}.Pass{color:#0b6623;font-weight:600}.Fail{color:#a4000f;font-weight:600}.Unknown{color:#6b4e00;font-weight:600}
-</style></head><body>
-<h1>Windows baseline report</h1>
-<p>$(ConvertTo-SafeText $DeviceText)<br>Checked $($Created.ToString('yyyy-MM-dd HH:mm'))</p>
-<p>$(& $count 'Pass') passed, $(& $count 'Fail') failed, $(& $count 'Unknown') unknown</p>
-<table><thead><tr><th>Result</th><th>Check</th><th>Why it matters</th><th>Requirement</th></tr></thead><tbody>
-$($rows -join "`n")
-</tbody></table>
-<p>Requirement numbers refer to the Government of Canada Endpoint Management Configuration Requirements.
-This is a personal learning project. It covers part of that standard and does not certify compliance.</p>
-</body></html>
-"@
+
+    $below = @(
+        if ($fail.Count) { "<h2>Below the line</h2><ul>$(@($fail | ForEach-Object { Get-ResultHtml $_ }) -join "`n")</ul>" }
+        if ($unknown.Count) { "<h2>Out of focus</h2><ul>$(@($unknown | ForEach-Object { Get-ResultHtml $_ }) -join "`n")</ul>" }
+    )
+    $sections = @(
+        if ($below.Count) { "<section class=""below wrap"">$($below -join "`n")</section>" }
+        if ($pass.Count) { "<section class=""standing wrap""><h2>On the line</h2><ul>$(@($pass | ForEach-Object { Get-ResultHtml $_ }) -join "`n")</ul></section>" }
+    )
+
+    $parts = @{
+        STATE    = $state
+        HEADLINE = $headline
+        KEY      = $key
+        DEVICE   = ConvertTo-SafeText $DeviceText
+        CREATED  = $Created.ToString('yyyy-MM-dd HH:mm')
+        WORDS    = @($words) -join "`n"
+        SECTIONS = $sections -join "`n"
+    }
+    # One pass over the template, so text from the PC is never read as another {{...}} part.
+    $template = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'report-template.html'))
+    $fill = [System.Text.RegularExpressions.MatchEvaluator] { param($m) $parts[$m.Groups[1].Value] }
+    [regex]::Replace($template, '\{\{(STATE|HEADLINE|KEY|DEVICE|CREATED|WORDS|SECTIONS)\}\}', $fill)
 }
 
 Export-ModuleMember -Function Get-BaselineFacts, Test-Baseline, Get-BaselineExitCode, ConvertTo-BaselineHtml, ConvertTo-BaselineJson
