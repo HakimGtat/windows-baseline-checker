@@ -1,8 +1,22 @@
 # Windows baseline checker
 
-A PowerShell tool that checks a Windows PC against 12 settings drawn from the Government of Canada
-[Endpoint Management Configuration Requirements](https://www.canada.ca/en/government/system/digital-government/policies-standards/enterprise-it-service-common-configurations/endpoint.html).
-It reads settings and changes nothing. This is a personal learning project: it covers part of the standard and does not certify compliance.
+[![Tests](https://github.com/HakimGtat/windows-baseline-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/HakimGtat/windows-baseline-checker/actions/workflows/tests.yml)
+
+A PowerShell tool that checks a Windows PC against 12 Government of Canada security settings and explains how to
+fix each failure.
+
+![A report for a made-up PC: each check shows its result, the fix, why it matters and the requirement number](docs/report.png)
+
+| | |
+| --- | --- |
+| **Built with** | PowerShell, Pester, GitHub Actions |
+| **Checks** | Drive encryption, firewall, antivirus, Windows support and updates, Secure Boot, TPM, built-in accounts and more |
+| **Rules from** | [Endpoint Management Configuration Requirements](https://www.canada.ca/en/government/system/digital-government/policies-standards/enterprise-it-service-common-configurations/endpoint.html) |
+| **Tested** | On Windows, in PowerShell 5.1 and 7, on every push |
+| **Works with** | [Device inventory](https://github.com/HakimGtat/device-inventory-app), which imports its reports |
+
+It reads settings and changes nothing. This is a personal learning project: it covers part of the standard and does
+not certify compliance.
 
 ## Run it
 
