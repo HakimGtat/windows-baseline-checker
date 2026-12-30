@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Windows baseline report</title>
+<style>
+body{font:16px/1.5 "Segoe UI",sans-serif;max-width:62rem;margin:2rem auto;padding:0 1rem;color:#1b1b1b;background:#fff}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.6rem;border-bottom:1px solid #ccc}
+p{margin:.2rem 0}.Pass{color:#0b6623;font-weight:600}.Fail{color:#a4000f;font-weight:600}.Unknown{color:#6b4e00;font-weight:600}
+</style></head><body>
+<h1>Windows baseline report</h1>
+<p>SAMPLE-PC-01, Example Maker Laptop 14 (made-up PC)<br>Checked 2026-12-29 15:00</p>
+<p>9 passed, 2 failed, 1 unknown</p>
+<table><thead><tr><th>Result</th><th>Check</th><th>Why it matters</th><th>Requirement</th></tr></thead><tbody>
+<tr><td class="Unknown">Unknown</td><td><strong>System drive is encrypted</strong><p>Could not read: Access denied</p></td><td>A stolen laptop&#39;s drive can be read in another computer unless it is encrypted.</td><td>1.4</td></tr>
+<tr><td class="Fail">Fail</td><td><strong>Firewall is on for every network type</strong><p>Off for: Public</p><p><strong>To fix:</strong> Turn on Windows Defender Firewall for the domain, private and public profiles.</p></td><td>The firewall blocks unrequested connections from other devices on the network.</td><td>1.7.2</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Antivirus scans in real time</strong><p>Real-time protection on: True</p></td><td>Real-time scanning stops known malware when a file is opened, not days later.</td><td>1.7.3</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Antivirus definitions are current</strong><p>Definitions are 0 day(s) old</p></td><td>Old definitions miss new malware. The federal rule is an update at least daily.</td><td>1.7.3.3</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Antivirus is protected from tampering</strong><p>Tamper Protection on: True</p></td><td>Malware often tries to switch the antivirus off before doing anything else.</td><td>1.8</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Windows version still gets updates</strong><p>Microsoft Windows 11 Pro, build 26200 (25H2): supported until 2027-10-12</p></td><td>After support ends, newly found security holes in that version stay open.</td><td>2.1</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Old SMB 1 file sharing is off</strong><p>SMB 1 server on: False</p></td><td>SMB 1 is an outdated sharing protocol that the WannaCry ransomware used to spread.</td><td>2.2.1</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Built-in accounts are disabled</strong><p>Guest on: False, Administrator on: False</p></td><td>Attackers try the built-in Guest and Administrator accounts because every PC has them.</td><td>2.2.2</td></tr>
+<tr><td class="Fail">Fail</td><td><strong>AutoPlay is off for all drives</strong><p>The computer-wide policy is not set</p><p><strong>To fix:</strong> Set the &quot;Turn off Autoplay&quot; policy to Enabled for all drives.</p></td><td>A planted USB stick should not be able to start anything by being plugged in.</td><td>2.5</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Secure Boot is on</strong><p>Secure Boot on: True</p></td><td>Secure Boot refuses startup software that is not signed by a trusted maker.</td><td>2.2 (ITSM.10.090)</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>TPM 2.0 security chip is ready</strong><p>TPM 2.0, enabled: True</p></td><td>The TPM keeps the disk encryption key in hardware, away from Windows and malware.</td><td>2.2 (ITSM.10.090)</td></tr>
+<tr><td class="Pass">Pass</td><td><strong>Windows was updated recently</strong><p>Last update: 2026-12-09, 20 day(s) ago (limit 49)</p></td><td>Attackers study each month&#39;s fixes and go after PCs that have not installed them.</td><td>3.2</td></tr>
+</tbody></table>
+<p>Requirement numbers refer to the Government of Canada Endpoint Management Configuration Requirements.
+This is a personal learning project. It covers part of that standard and does not certify compliance.</p>
+</body></html>

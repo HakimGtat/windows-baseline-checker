@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "computerName": "SAMPLE-PC-01",
+  "manufacturer": "Example Maker",
+  "model": "Laptop 14",
+  "checkedAt": "2026-12-29T15:00:00Z",
+  "checks": [
+    {
+      "id": "BL-01",
+      "title": "System drive is encrypted",
+      "result": "unknown",
+      "requirement": "1.4",
+      "found": "Could not read: Access denied"
+    },
+    {
+      "id": "BL-02",
+      "title": "Firewall is on for every network type",
+      "result": "fail",
+      "requirement": "1.7.2",
+      "found": "Off for: Public"
+    },
+    {
+      "id": "BL-03",
+      "title": "Antivirus scans in real time",
+      "result": "pass",
+      "requirement": "1.7.3",
+      "found": "Real-time protection on: True"
+    },
+    {
+      "id": "BL-04",
+      "title": "Antivirus definitions are current",
+      "result": "pass",
+      "requirement": "1.7.3.3",
+      "found": "Definitions are 0 day(s) old"
+    },
+    {
+      "id": "BL-05",
+      "title": "Antivirus is protected from tampering",
+      "result": "pass",
+      "requirement": "1.8",
+      "found": "Tamper Protection on: True"
+    },
+    {
+      "id": "BL-06",
+      "title": "Windows version still gets updates",
+      "result": "pass",
+      "requirement": "2.1",
+      "found": "Microsoft Windows 11 Pro, build 26200 (25H2): supported until 2027-10-12"
+    },
+    {
+      "id": "BL-07",
+      "title": "Old SMB 1 file sharing is off",
+      "result": "pass",
+      "requirement": "2.2.1",
+      "found": "SMB 1 server on: False"
+    },
+    {
+      "id": "BL-08",
+      "title": "Built-in accounts are disabled",
+      "result": "pass",
+      "requirement": "2.2.2",
+      "found": "Guest on: False, Administrator on: False"
+    },
+    {
+      "id": "BL-09",
+      "title": "AutoPlay is off for all drives",
+      "result": "fail",
+      "requirement": "2.5",
+      "found": "The computer-wide policy is not set"
+    },
+    {
+      "id": "BL-10",
+      "title": "Secure Boot is on",
+      "result": "pass",
+      "requirement": "2.2 (ITSM.10.090)",
+      "found": "Secure Boot on: True"
+    },
+    {
+      "id": "BL-11",
+      "title": "TPM 2.0 security chip is ready",
+      "result": "pass",
+      "requirement": "2.2 (ITSM.10.090)",
+      "found": "TPM 2.0, enabled: True"
+    },
+    {
+      "id": "BL-12",
+      "title": "Windows was updated recently",
+      "result": "pass",
+      "requirement": "3.2",
+      "found": "Last update: 2026-12-09, 20 day(s) ago (limit 49)"
+    }
+  ]
+}

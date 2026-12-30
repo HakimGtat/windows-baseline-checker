@@ -1,0 +1,25 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the tests
+        run: |
+          $v = @{ MinimumVersion = '5.0'; MaximumVersion = '5.99' }
+          $ok = Get-Module Pester -ListAvailable | Where-Object { $_.Version.Major -eq 5 }
+          if (-not $ok) { Install-Module Pester @v -Scope CurrentUser -Force -SkipPublisherCheck }
+          Import-Module Pester @v
+          Invoke-Pester .\tests -CI
