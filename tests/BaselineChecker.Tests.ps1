@@ -106,6 +106,42 @@ Describe 'ConvertTo-BaselineHtml' {
         $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
         $html = ConvertTo-BaselineHtml -Results $r -DeviceText '<script>x</script>'
         $html | Should -Not -Match '<script>'
-        $html | Should -Match '12 passed, 0 failed, 0 unknown'
+        $html | Should -Match '12 passed'
+    }
+    It 'fills every part of the template' {
+        $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
+        $html = ConvertTo-BaselineHtml -Results $r -DeviceText 'PC1'
+        $html | Should -Not -Match '\{\{(HEADLINE|PASSED|FAILED|UNKNOWN|DEVICE|CREATED|KEYPASS|KEYFAIL|KEYNONE|MAP|SECTIONS)\}\}'
+        $html | Should -Match 'Every check passed'
+        ([regex]::Matches($html, '<a class="tile Pass"')).Count | Should -Be 12
+    }
+    It 'shows a failed check first, with its fix' {
+        $f = GoodFacts; $f.SecureBoot.Value.Enabled = $false
+        $html = ConvertTo-BaselineHtml -Results (Test-Baseline -Facts $f -SupportedWindows $supported -Today $today)
+        $html | Should -Match '1 setting needs fixing'
+        $html | Should -Match 'Turn on Secure Boot in'
+        $html.IndexOf('id="BL-10"') | Should -BeLessThan $html.IndexOf('id="BL-01"')
+    }
+    It 'has a picture for every check and status' {
+        $art = Join-Path $PSScriptRoot '../report-art'
+        $places = Get-Content (Join-Path $art 'places.json') -Raw | ConvertFrom-Json
+        foreach ($id in (Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today).Id) {
+            foreach ($status in 'Pass', 'Fail', 'Unknown') {
+                Join-Path $art "$id-$status.webp" | Should -Exist
+                $places."$id-$status".hit | Should -Not -BeNullOrEmpty
+            }
+        }
+    }
+    It 'opens offline, with every picture inside the page' {
+        $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
+        ConvertTo-BaselineHtml -Results $r | Should -Not -Match '(src|href)="(?!data:|#)'
+    }
+    It 'still lists a new check that has no place in the picture' {
+        $new = [pscustomobject]@{ Id = 'BL-99'; Name = 'New check'; Rule = '1'; Status = 'Pass'; Found = 'ok'; Why = 'w'; Fix = 'x' }
+        ConvertTo-BaselineHtml -Results @($new) | Should -Match 'New check'
+    }
+    It 'leaves template marks in text from the PC alone' {
+        $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
+        ConvertTo-BaselineHtml -Results $r -DeviceText '{{MAP}}' | Should -Match '<p class="pc">\{\{MAP\}\}<br>'
     }
 }

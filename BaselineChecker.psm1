@@ -51,7 +51,7 @@ function Get-BaselineFacts {
             [pscustomobject]@{
                 Mode             = [string]$d.AMRunningMode
                 RealTime         = [bool]$d.RealTimeProtectionEnabled
-                SignatureAgeDays = [int]$d.AntivirusSignatureAge
+                SignatureAgeDays = [long]$d.AntivirusSignatureAge
                 TamperProtected  = [bool]$d.IsTamperProtected
             }
         }
@@ -261,35 +261,128 @@ function ConvertTo-SafeText {
     [System.Net.WebUtility]::HtmlEncode($Text)
 }
 
+# Where each check sits on the report's circuit board. Row: 0 Windows, 1 Defences, 2 Hardware. Slot: 0 to 3 along the row.
+# A check that is not listed here still appears in the report, just not in the picture.
+$script:MapPlaces = @{
+    'BL-06' = @{ Row = 0; Slot = 0 }
+    'BL-12' = @{ Row = 0; Slot = 1 }
+    'BL-07' = @{ Row = 0; Slot = 2 }
+    'BL-08' = @{ Row = 0; Slot = 3 }
+    'BL-03' = @{ Row = 1; Slot = 0 }
+    'BL-04' = @{ Row = 1; Slot = 1 }
+    'BL-05' = @{ Row = 1; Slot = 2 }
+    'BL-02' = @{ Row = 1; Slot = 3 }
+    'BL-10' = @{ Row = 2; Slot = 2 }
+    'BL-11' = @{ Row = 2; Slot = 1 }
+    'BL-01' = @{ Row = 2; Slot = 0 }
+    'BL-09' = @{ Row = 2; Slot = 3 }
+}
+$script:MapRows = 'Windows', 'Defences', 'Hardware'
+
+function Get-ArtData {
+    # A picture from report-art, as text that fits inside the page. The report stays one file that opens offline.
+    param([Parameter(Mandatory)][string]$Name)
+    $file = Join-Path (Join-Path $PSScriptRoot 'report-art') "$Name.webp"
+    "data:image/webp;base64,$([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file)))"
+}
+
+function Get-ArtPlaces {
+    # Where each picture goes on the board, and the outline that can be clicked.
+    [System.IO.File]::ReadAllText((Join-Path (Join-Path $PSScriptRoot 'report-art') 'places.json')) | ConvertFrom-Json
+}
+
+function Get-ResultPicture {
+    # The check's own tile, shown beside its result. It reuses the picture on the board, so it adds almost nothing to the page.
+    param([Parameter(Mandatory)]$Result, [Parameter(Mandatory)]$Art)
+    if (-not $script:MapPlaces.ContainsKey($Result.Id)) { return '' }
+    $box = $Art."$($Result.Id)-$($Result.Status)"
+    $under = if ($Result.Status -eq 'Unknown') { '<use href="#art-board"/>' } else { '' }
+    "<svg class=""pic"" viewBox=""$($box.view)"" aria-hidden=""true""><clipPath id=""cut-$($Result.Id)""><path d=""$($box.clip)""/></clipPath><g clip-path=""url(#cut-$($Result.Id))"" filter=""url(#solid)"">$under<use href=""#art-$($Result.Id)""/></g></svg>"
+}
+
+function Get-MapSvg {
+    # Stacks the pictures from back to front, so nearer tiles cover the ones behind them.
+    param([Parameter(Mandatory)][object[]]$Results)
+    $art = Get-ArtPlaces
+    $board = $art.board
+    "<image id=""art-board"" href=""$(Get-ArtData 'board')"" x=""$($board.x)"" y=""$($board.y)"" width=""$($board.w)"" height=""$($board.h)""/>"
+    $placed = @($Results | Where-Object { $script:MapPlaces.ContainsKey($_.Id) } |
+            Sort-Object { $script:MapPlaces[$_.Id].Row + $script:MapPlaces[$_.Id].Slot }, { $script:MapPlaces[$_.Id].Row })
+    foreach ($r in $placed) {
+        $key = "$($r.Id)-$($r.Status)"
+        $box = $art.$key
+        $label = "$(ConvertTo-SafeText $r.Name): $($r.Status)"
+        "<a class=""tile $($r.Status)"" href=""#$($r.Id)"" aria-label=""$label""><title>$label</title><g class=""lift""><image id=""art-$($r.Id)"" class=""press"" href=""$(Get-ArtData $key)"" x=""$($box.x)"" y=""$($box.y)"" width=""$($box.w)"" height=""$($box.h)""/></g><path class=""hit"" d=""$($box.hit)""/></a>"
+    }
+}
+
+function Get-ResultHtml {
+    # One result as a list item. Passed checks stay folded until someone opens them.
+    param([Parameter(Mandatory)]$Result, $Art)
+    $name = ConvertTo-SafeText $Result.Name
+    $found = "<p class=""found"">$(ConvertTo-SafeText $Result.Found)</p>"
+    $why = "$(ConvertTo-SafeText $Result.Why) Requirement $(ConvertTo-SafeText $Result.Rule)."
+    if ($Result.Status -eq 'Pass') {
+        # The id sits inside the fold, so a link to it opens the fold.
+        return "<li class=""Pass""><details><summary><span>$name</span></summary><div id=""$($Result.Id)"">$found<p class=""why"">$why</p></div></details></li>"
+    }
+    $do = if ($Result.Status -eq 'Fail') { $Result.Fix } else { 'This one needs a look by hand. If access was refused, run the checker again as administrator.' }
+    "<li id=""$($Result.Id)"" class=""$($Result.Status)"">$(Get-ResultPicture $Result $Art)<div><h3>$name</h3>$found</div><div><p class=""do"">$(ConvertTo-SafeText $do)</p><p class=""why"">$why</p></div></li>"
+}
+
 function ConvertTo-BaselineHtml {
+    # The page design lives in report-template.html. This fills in its {{...}} parts.
     param(
         [Parameter(Mandatory)][object[]]$Results,
         [string]$DeviceText = 'Unknown device',
         [datetime]$Created = (Get-Date)
     )
-    $rows = foreach ($r in $Results) {
-        $fix = if ($r.Status -eq 'Fail') { "<p><strong>To fix:</strong> $(ConvertTo-SafeText $r.Fix)</p>" } else { '' }
-        "<tr><td class=""$($r.Status)"">$($r.Status)</td><td><strong>$(ConvertTo-SafeText $r.Name)</strong><p>$(ConvertTo-SafeText $r.Found)</p>$fix</td><td>$(ConvertTo-SafeText $r.Why)</td><td>$(ConvertTo-SafeText $r.Rule)</td></tr>"
+    $pass = @($Results | Where-Object { $_.Status -eq 'Pass' })
+    $fail = @($Results | Where-Object { $_.Status -eq 'Fail' })
+    $unknown = @($Results | Where-Object { $_.Status -eq 'Unknown' })
+
+    $headline = if ($fail.Count -eq 1) { '1 setting needs fixing' }
+    elseif ($fail.Count) { "$($fail.Count) settings need fixing" }
+    elseif ($unknown.Count -eq 1) { '1 check is unknown' }
+    elseif ($unknown.Count) { "$($unknown.Count) checks are unknown" }
+    else { 'Every check passed' }
+
+    $art = Get-ArtPlaces
+    $sections = @(
+        if ($fail.Count) { "<section class=""part""><div class=""wrap""><h2>Needs fixing</h2><ul class=""todo"">$(@($fail | ForEach-Object { Get-ResultHtml $_ $art }) -join "`n")</ul></div></section>" }
+        if ($unknown.Count) { "<section class=""part""><div class=""wrap""><h2>Could not be read</h2><ul class=""todo"">$(@($unknown | ForEach-Object { Get-ResultHtml $_ $art }) -join "`n")</ul></div></section>" }
+        if ($pass.Count) {
+            $groups = for ($b = 0; $b -le $script:MapRows.Count; $b++) {
+                # The last round collects checks that have no place in the picture.
+                $in = @($pass | Where-Object {
+                        $place = $script:MapPlaces[$_.Id]
+                        if ($place) { $place.Row -eq $b } else { $b -eq $script:MapRows.Count }
+                    })
+                if (-not $in.Count) { continue }
+                $title = if ($b -lt $script:MapRows.Count) { $script:MapRows[$b] } else { 'Other' }
+                "<div><h3>$title</h3><ul>$(@($in | ForEach-Object { Get-ResultHtml $_ $art }) -join "`n")</ul></div>"
+            }
+            "<section class=""part""><div class=""wrap""><h2>Passed</h2><div class=""groups"">$(@($groups) -join "`n")</div></div></section>"
+        }
+    )
+
+    $parts = @{
+        HEADLINE = $headline
+        PASSED   = "$($pass.Count)"
+        FAILED   = "$($fail.Count)"
+        UNKNOWN  = "$($unknown.Count)"
+        DEVICE   = ConvertTo-SafeText $DeviceText
+        CREATED  = $Created.ToString('yyyy-MM-dd HH:mm')
+        KEYPASS  = Get-ArtData 'key-Pass'
+        KEYFAIL  = Get-ArtData 'key-Fail'
+        KEYNONE  = Get-ArtData 'key-Unknown'
+        MAP      = @(Get-MapSvg -Results $Results) -join "`n"
+        SECTIONS = $sections -join "`n"
     }
-    $count = { param($s) @($Results | Where-Object { $_.Status -eq $s }).Count }
-    @"
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Windows baseline report</title>
-<style>
-body{font:16px/1.5 "Segoe UI",sans-serif;max-width:62rem;margin:2rem auto;padding:0 1rem;color:#1b1b1b;background:#fff}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.6rem;border-bottom:1px solid #ccc}
-p{margin:.2rem 0}.Pass{color:#0b6623;font-weight:600}.Fail{color:#a4000f;font-weight:600}.Unknown{color:#6b4e00;font-weight:600}
-</style></head><body>
-<h1>Windows baseline report</h1>
-<p>$(ConvertTo-SafeText $DeviceText)<br>Checked $($Created.ToString('yyyy-MM-dd HH:mm'))</p>
-<p>$(& $count 'Pass') passed, $(& $count 'Fail') failed, $(& $count 'Unknown') unknown</p>
-<table><thead><tr><th>Result</th><th>Check</th><th>Why it matters</th><th>Requirement</th></tr></thead><tbody>
-$($rows -join "`n")
-</tbody></table>
-<p>Requirement numbers refer to the Government of Canada Endpoint Management Configuration Requirements.
-This is a personal learning project. It covers part of that standard and does not certify compliance.</p>
-</body></html>
-"@
+    # One pass over the template, so text from the PC is never read as another {{...}} part.
+    $template = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'report-template.html'))
+    $fill = [System.Text.RegularExpressions.MatchEvaluator] { param($m) $parts[$m.Groups[1].Value] }
+    [regex]::Replace($template, '\{\{(HEADLINE|PASSED|FAILED|UNKNOWN|DEVICE|CREATED|KEYPASS|KEYFAIL|KEYNONE|MAP|SECTIONS)\}\}', $fill)
 }
 
 Export-ModuleMember -Function Get-BaselineFacts, Test-Baseline, Get-BaselineExitCode, ConvertTo-BaselineHtml, ConvertTo-BaselineJson
