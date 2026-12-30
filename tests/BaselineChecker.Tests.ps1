@@ -106,12 +106,12 @@ Describe 'ConvertTo-BaselineHtml' {
         $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
         $html = ConvertTo-BaselineHtml -Results $r -DeviceText '<script>x</script>'
         $html | Should -Not -Match '<script>'
-        $html | Should -Match '12 passed, 0 failed, 0 unknown'
+        $html | Should -Match '12 passed'
     }
     It 'fills every part of the template' {
         $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
         $html = ConvertTo-BaselineHtml -Results $r -DeviceText 'PC1'
-        $html | Should -Not -Match '\{\{(HEADLINE|COUNTS|DEVICE|CREATED|MAP|SECTIONS)\}\}'
+        $html | Should -Not -Match '\{\{(HEADLINE|PASSED|FAILED|UNKNOWN|DEVICE|CREATED|MAP|SECTIONS)\}\}'
         $html | Should -Match 'Every check passed'
         ([regex]::Matches($html, '<a class="tile Pass"')).Count | Should -Be 12
     }
@@ -128,6 +128,6 @@ Describe 'ConvertTo-BaselineHtml' {
     }
     It 'leaves template marks in text from the PC alone' {
         $r = Test-Baseline -Facts (GoodFacts) -SupportedWindows $supported -Today $today
-        ConvertTo-BaselineHtml -Results $r -DeviceText '{{MAP}}' | Should -Match '<dd>\{\{MAP\}\}</dd>'
+        ConvertTo-BaselineHtml -Results $r -DeviceText '{{MAP}}' | Should -Match '<p class="pc">\{\{MAP\}\}<br>'
     }
 }

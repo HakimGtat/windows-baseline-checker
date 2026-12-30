@@ -5,7 +5,7 @@
 A PowerShell tool that checks a Windows PC against 12 Government of Canada security settings and explains how to
 fix each failure.
 
-![A report for a made-up PC. Three circuit boards hold 12 blocks, one per check. Two failed checks stick out in red and one unknown check is an empty slot](docs/report.png)
+![A report for a made-up PC. A circuit board holds 12 blocks, one per check. Two failed checks stick out in red and one unknown check is an empty slot](docs/report.png)
 
 | | |
 | --- | --- |

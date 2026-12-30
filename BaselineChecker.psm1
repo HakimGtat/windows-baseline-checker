@@ -261,64 +261,62 @@ function ConvertTo-SafeText {
     [System.Net.WebUtility]::HtmlEncode($Text)
 }
 
-# Where each check sits in the report's picture. Board: 0 Windows, 1 Defences, 2 Hardware. Slot: 0 back, 1 right, 2 left, 3 front.
+# Where each check sits on the report's circuit board. Row: 0 Windows, 1 Defences, 2 Hardware. Slot: 0 to 3 along the row.
 # A check that is not listed here still appears in the report, just not in the picture.
 $script:MapPlaces = @{
-    'BL-06' = @{ Board = 0; Slot = 0; Short = 'Version'; Icon = 'version' }
-    'BL-12' = @{ Board = 0; Slot = 1; Short = 'Updates'; Icon = 'update' }
-    'BL-07' = @{ Board = 0; Slot = 2; Short = 'SMB 1'; Icon = 'share' }
-    'BL-08' = @{ Board = 0; Slot = 3; Short = 'Accounts'; Icon = 'account' }
-    'BL-03' = @{ Board = 1; Slot = 0; Short = 'Scanning'; Icon = 'scan' }
-    'BL-04' = @{ Board = 1; Slot = 1; Short = 'Definitions'; Icon = 'list' }
-    'BL-05' = @{ Board = 1; Slot = 2; Short = 'Tampering'; Icon = 'shield' }
-    'BL-02' = @{ Board = 1; Slot = 3; Short = 'Firewall'; Icon = 'wall' }
-    'BL-10' = @{ Board = 2; Slot = 2; Short = 'Secure Boot'; Icon = 'power' }
-    'BL-11' = @{ Board = 2; Slot = 1; Short = 'TPM'; Icon = 'chip' }
-    'BL-01' = @{ Board = 2; Slot = 0; Short = 'Encryption'; Icon = 'drive' }
-    'BL-09' = @{ Board = 2; Slot = 3; Short = 'AutoPlay'; Icon = 'usb' }
+    'BL-06' = @{ Row = 0; Slot = 0; Short = 'Version'; Icon = 'version' }
+    'BL-12' = @{ Row = 0; Slot = 1; Short = 'Updates'; Icon = 'update' }
+    'BL-07' = @{ Row = 0; Slot = 2; Short = 'SMB 1'; Icon = 'share' }
+    'BL-08' = @{ Row = 0; Slot = 3; Short = 'Accounts'; Icon = 'account' }
+    'BL-03' = @{ Row = 1; Slot = 0; Short = 'Scanning'; Icon = 'scan' }
+    'BL-04' = @{ Row = 1; Slot = 1; Short = 'Definitions'; Icon = 'list' }
+    'BL-05' = @{ Row = 1; Slot = 2; Short = 'Tampering'; Icon = 'shield' }
+    'BL-02' = @{ Row = 1; Slot = 3; Short = 'Firewall'; Icon = 'wall' }
+    'BL-10' = @{ Row = 2; Slot = 2; Short = 'Secure Boot'; Icon = 'power' }
+    'BL-11' = @{ Row = 2; Slot = 1; Short = 'TPM'; Icon = 'chip' }
+    'BL-01' = @{ Row = 2; Slot = 0; Short = 'Encryption'; Icon = 'drive' }
+    'BL-09' = @{ Row = 2; Slot = 3; Short = 'AutoPlay'; Icon = 'usb' }
 }
-$script:MapBoards = @(
-    @{ Name = 'Windows'; X = 0; Y = 0 }
-    @{ Name = 'Defences'; X = 230; Y = 170 }
-    @{ Name = 'Hardware'; X = 0; Y = 340 }
-)
+$script:MapRows = 'Windows', 'Defences', 'Hardware'
 
 function Get-MapSvg {
-    # Draws the three boards back to front, so nearer blocks cover the ones behind them.
+    # Draws the board from back to front, so nearer blocks cover the ones behind them.
     param([Parameter(Mandatory)][object[]]$Results)
-    $slots = @(@(0, 0), @(102.2, 59), @(-102.2, 59), @(0, 118))
     $height = @{ Pass = 12; Fail = 46; Unknown = -16 }
-    for ($b = 0; $b -lt $script:MapBoards.Count; $b++) {
-        $board = $script:MapBoards[$b]
-        "<g transform=""translate($($board.X) $($board.Y))""><use href=""#slab""/>"
-        "<text class=""name"" transform=""matrix(.866 -.5 0 1 16 254)"">$($board.Name)</text>"
-        for ($s = 0; $s -lt 4; $s++) {
+    '<use href="#board"/>'
+    for ($row = 0; $row -lt $script:MapRows.Count; $row++) {
+        "<text class=""name"" transform=""matrix(.866 -.5 0 1 $(327.9 - 102.2 * $row) $(309 + 59 * $row))"">$($script:MapRows[$row])</text>"
+        for ($slot = 0; $slot -lt 4; $slot++) {
             $r = $Results | Where-Object {
                 $place = $script:MapPlaces[$_.Id]
-                $place -and $place.Board -eq $b -and $place.Slot -eq $s
+                $place -and $place.Row -eq $row -and $place.Slot -eq $slot
             } | Select-Object -First 1
             if (-not $r) { continue }
             $place = $script:MapPlaces[$r.Id]
             $label = "$(ConvertTo-SafeText $r.Name): $($r.Status)"
-            $wall = if ($r.Status -eq 'Fail') { "<text class=""say"" transform=""matrix(.866 -.5 0 1 45 58)"">$($place.Short)</text>" } else { '' }
-            $clip = if ($r.Status -eq 'Fail') { ' clip-path="url(#rise)"' } else { '' }
-            "<a class=""tile $($r.Status)"" href=""#$($r.Id)"" aria-label=""$label""><title>$label</title><g transform=""translate($($slots[$s][0]) $($slots[$s][1]))""$clip><g class=""lift""><g class=""press""><use href=""#$($r.Status)""/><g transform=""matrix(1.407 .8125 -1.407 .8125 0 $(-$height[$r.Status]))""><use href=""#i-$($place.Icon)""/></g>$wall</g></g></g></a>"
+            $wall = ''; $clip = ''
+            if ($r.Status -eq 'Fail') {
+                $wall = "<text class=""say"" transform=""matrix(.866 -.5 0 1 45 58)"">$($place.Short)</text>"
+                $clip = ' clip-path="url(#rise)"'
+            }
+            $at = "translate($(102.2 * ($slot - $row)) $(59 * ($slot + $row)))"
+            "<a class=""tile $($r.Status)"" href=""#$($r.Id)"" aria-label=""$label""><title>$label</title><g transform=""$at""$clip><g class=""lift""><g class=""press""><use href=""#$($r.Status)""/><g transform=""matrix(1.407 .8125 -1.407 .8125 0 $(-$height[$r.Status]))""><use href=""#i-$($place.Icon)""/></g>$wall</g></g></g></a>"
         }
-        '</g>'
     }
 }
 
 function Get-ResultHtml {
-    # One result as a list item. Failed and unknown checks get the large layout.
+    # One result as a list item. Passed checks stay folded until someone opens them.
     param([Parameter(Mandatory)]$Result)
     $name = ConvertTo-SafeText $Result.Name
     $found = "<p class=""found"">$(ConvertTo-SafeText $Result.Found)</p>"
-    $why = "<p class=""why"">$(ConvertTo-SafeText $Result.Why)</p>"
-    $rule = "<p class=""rule"">Requirement $(ConvertTo-SafeText $Result.Rule)</p>"
-    if ($Result.Status -eq 'Pass') { return "<li id=""$($Result.Id)"" class=""Pass""><h4>$name</h4>$found$why$rule</li>" }
-    $mark = "<svg class=""mark"" viewBox=""-92 -62 184 170"" aria-hidden=""true""><use href=""#$($Result.Status)""/></svg>"
+    $why = "$(ConvertTo-SafeText $Result.Why) Requirement $(ConvertTo-SafeText $Result.Rule)."
+    if ($Result.Status -eq 'Pass') {
+        # The id sits inside the fold, so a link to it opens the fold.
+        return "<li class=""Pass""><details><summary><span>$name</span></summary><div id=""$($Result.Id)"">$found<p class=""why"">$why</p></div></details></li>"
+    }
     $do = if ($Result.Status -eq 'Fail') { $Result.Fix } else { 'This one needs a look by hand. If access was refused, run the checker again as administrator.' }
-    "<li id=""$($Result.Id)"" class=""$($Result.Status)"">$mark<div><h3>$name</h3>$found$rule</div><div class=""fix""><p class=""do"">$(ConvertTo-SafeText $do)</p>$why</div></li>"
+    "<li id=""$($Result.Id)"" class=""$($Result.Status)""><div><h3>$name</h3>$found</div><div><p class=""do"">$(ConvertTo-SafeText $do)</p><p class=""why"">$why</p></div></li>"
 }
 
 function ConvertTo-BaselineHtml {
@@ -341,14 +339,14 @@ function ConvertTo-BaselineHtml {
         if ($fail.Count) { "<section class=""part""><div class=""wrap""><h2>Not true yet</h2><ul class=""todo"">$(@($fail | ForEach-Object { Get-ResultHtml $_ }) -join "`n")</ul></div></section>" }
         if ($unknown.Count) { "<section class=""part""><div class=""wrap""><h2>Could not tell</h2><ul class=""todo"">$(@($unknown | ForEach-Object { Get-ResultHtml $_ }) -join "`n")</ul></div></section>" }
         if ($pass.Count) {
-            $groups = for ($b = 0; $b -le $script:MapBoards.Count; $b++) {
+            $groups = for ($b = 0; $b -le $script:MapRows.Count; $b++) {
                 # The last round collects checks that have no place in the picture.
                 $in = @($pass | Where-Object {
                         $place = $script:MapPlaces[$_.Id]
-                        if ($place) { $place.Board -eq $b } else { $b -eq $script:MapBoards.Count }
+                        if ($place) { $place.Row -eq $b } else { $b -eq $script:MapRows.Count }
                     })
                 if (-not $in.Count) { continue }
-                $title = if ($b -lt $script:MapBoards.Count) { $script:MapBoards[$b].Name } else { 'Other' }
+                $title = if ($b -lt $script:MapRows.Count) { $script:MapRows[$b] } else { 'Other' }
                 "<div><h3>$title</h3><ul>$(@($in | ForEach-Object { Get-ResultHtml $_ }) -join "`n")</ul></div>"
             }
             "<section class=""part""><div class=""wrap""><h2>Already true</h2><div class=""groups"">$(@($groups) -join "`n")</div></div></section>"
@@ -357,7 +355,9 @@ function ConvertTo-BaselineHtml {
 
     $parts = @{
         HEADLINE = $headline
-        COUNTS   = "$($pass.Count) passed, $($fail.Count) failed, $($unknown.Count) unknown"
+        PASSED   = "$($pass.Count)"
+        FAILED   = "$($fail.Count)"
+        UNKNOWN  = "$($unknown.Count)"
         DEVICE   = ConvertTo-SafeText $DeviceText
         CREATED  = $Created.ToString('yyyy-MM-dd HH:mm')
         MAP      = @(Get-MapSvg -Results $Results) -join "`n"
@@ -366,7 +366,7 @@ function ConvertTo-BaselineHtml {
     # One pass over the template, so text from the PC is never read as another {{...}} part.
     $template = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'report-template.html'))
     $fill = [System.Text.RegularExpressions.MatchEvaluator] { param($m) $parts[$m.Groups[1].Value] }
-    [regex]::Replace($template, '\{\{(HEADLINE|COUNTS|DEVICE|CREATED|MAP|SECTIONS)\}\}', $fill)
+    [regex]::Replace($template, '\{\{(HEADLINE|PASSED|FAILED|UNKNOWN|DEVICE|CREATED|MAP|SECTIONS)\}\}', $fill)
 }
 
 Export-ModuleMember -Function Get-BaselineFacts, Test-Baseline, Get-BaselineExitCode, ConvertTo-BaselineHtml, ConvertTo-BaselineJson
